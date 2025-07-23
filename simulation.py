@@ -1,44 +1,42 @@
+from copy import deepcopy
 from player import Player
 from game import CrapsGame
 from table import Table
 from dice import Dice
 from typing import List
 
+
 class Simulation:
     """
-    Runs the craps simulation for a specified number of rounds.
+    Runs a Monte Carlo simulation for a single player strategy in Craps.
     """
-    def __init__(self, players: List[Player], num_rounds: int):
+    def __init__(self, player_template: Player, num_sessions: int, rounds_per_session: int):
         """
-        Initialize with a list of Player objects and the number of rounds to simulate.
+        Initializes the simulation parameters.
 
         Args:
-            players (List[Player]): A list of players in the game.
-            num_rounds (int): The number of rounds to simulate.
+            player_template (Player): A player object to be used as a template for each session.
+            num_sessions (int): The number of independent simulation sessions to run.
+            rounds_per_session (int): The number of Craps rounds to play in each session.
         """
-        self.players = players
-        self.num_rounds = num_rounds
-        self.table = Table(self.players)
-        self.dice = Dice()
-        self.game = CrapsGame(self.table, self.dice)
+        self.player_template = player_template
+        self.num_sessions = num_sessions
+        self.rounds_per_session = rounds_per_session
 
-    def run(self) -> None:
+    def run(self) -> List[int]:
         """
-        Run a loop for self.num_rounds.
-        In each iteration, create a new CrapsGame and call play_round().
-        """
-        for _ in range(self.num_rounds):
-            game = CrapsGame(self.table, self.dice)
-            game.play_round()
+        Executes the Monte Carlo simulation.
 
-    def get_stats(self) -> dict[str, int]:
+        Returns:
+            List[int]: A list containing the final bankroll of the player from each session.
         """
-        This method should collect and return statistics about the simulation.
-        For now, create a dictionary where the keys are player string
-        representations (str(player)) and the values are their final bankroll.
-        Return this dictionary.
-        """
-        stats = {}
-        for player in self.table.players:
-            stats[str(player)] = player.bankroll
-        return stats
+        final_bankrolls = []
+        for _ in range(self.num_sessions):
+            session_player = deepcopy(self.player_template)
+            dice = Dice()
+            table = Table([session_player])
+            game = CrapsGame(table, dice)
+            for _ in range(self.rounds_per_session):
+                game.play_round()
+            final_bankrolls.append(session_player.bankroll)
+        return final_bankrolls
