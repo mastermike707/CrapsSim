@@ -52,6 +52,62 @@ class PassLineBet(Bet):
     def payout(self) -> float:
         return 1.0
 
+class PlaceBet(Bet):
+    """
+    Represents a Place bet on a specific number.
+    """
+    def __init__(self, amount: int, number: int):
+        super().__init__(amount)
+        if number not in (4, 5, 6, 8, 9, 10):
+            raise ValueError("Invalid number for Place bet.")
+        self.number = number
+
+    def check(self, roll: int, point: int | None) -> str | None:
+        if point is None: # Place bets are off on the come-out roll
+            return None
+        if roll == self.number:
+            return 'win'
+        if roll == 7:
+            return 'loss'
+        return None
+
+    @property
+    def payout(self) -> float:
+        if self.number in (4, 10):
+            return 1.8  # 9:5
+        if self.number in (5, 9):
+            return 1.4  # 7:5
+        if self.number in (6, 8):
+            return 7/6  # 7:6
+        return 0.0
+
+class OddsBet(Bet):
+    """
+    Represents an Odds bet, taken behind a Pass Line bet.
+    """
+    def __init__(self, amount: int, point: int):
+        super().__init__(amount)
+        if point not in (4, 5, 6, 8, 9, 10):
+            raise ValueError("Invalid point for Odds bet.")
+        self.point = point
+
+    def check(self, roll: int, point: int | None) -> str | None:
+        if roll == self.point:
+            return 'win'
+        if roll == 7:
+            return 'loss'
+        return None
+
+    @property
+    def payout(self) -> float:
+        if self.point in (4, 10):
+            return 2.0
+        if self.point in (5, 9):
+            return 1.5
+        if self.point in (6, 8):
+            return 1.2  # 6:5
+        return 0.0
+
 class DontPassBet(Bet):
     """
     Represents a Don't Pass bet.
