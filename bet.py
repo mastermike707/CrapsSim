@@ -130,3 +130,30 @@ class DontPassBet(Bet):
     @property
     def payout(self) -> float:
         return 1.0
+
+class LayOddsBet(Bet):
+    """
+    Represents a Lay Odds bet, taken behind a Don't Pass bet.
+    """
+    def __init__(self, amount: int, point: int):
+        super().__init__(amount)
+        if point not in (4, 5, 6, 8, 9, 10):
+            raise ValueError("Invalid point for Lay Odds bet.")
+        self.point = point
+
+    def check(self, roll: int, point: int | None) -> str | None:
+        if roll == 7:
+            return 'win'
+        if roll == self.point:
+            return 'loss'
+        return None
+
+    @property
+    def payout(self) -> float:
+        if self.point in (4, 10):
+            return 0.5  # 1:2
+        if self.point in (5, 9):
+            return 2/3  # 2:3
+        if self.point in (6, 8):
+            return 5/6  # 5:6
+        return 0.0

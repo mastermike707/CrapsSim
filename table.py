@@ -1,6 +1,6 @@
 from typing import List, Tuple
 from player import Player
-from bet import Bet
+from bet import Bet, PlaceBet
 
 class Table:
     """

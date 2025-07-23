@@ -54,7 +54,9 @@ class CrapsGame:
                 for player in self.table.players:
                     player.make_bets(self.table)
         else:  # We are in the point phase
-            if roll == 7 or roll == self.table.point:
+            if roll == 7:
                 self._round_in_progress = False  # Round over
+            elif roll == self.table.point:
+                self._round_in_progress = False
         
         return total_wagered

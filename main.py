@@ -1,7 +1,7 @@
 import numpy as np
 from player import Player
 from simulation import Simulation
-from bet import PassLineBet, OddsBet, PlaceBet
+from bet import PassLineBet, OddsBet, PlaceBet, DontPassBet, LayOddsBet
 from table import Table
 
 def pass_line_strategy(table: Table) -> list:
@@ -14,26 +14,37 @@ def pass_line_strategy(table: Table) -> list:
     else:
         # If a point is established, check if an odds bet can be placed
         # This strategy assumes the player wants to back their pass line bet
-        pass_line_bets = [bet for player, bet in table.bets if isinstance(bet, PassLineBet) and player.name == pass_line_strategy.__name__]
+        pass_line_bets = [bet for _, bet in table.bets if isinstance(bet, PassLineBet)]
         if pass_line_bets:
             # Check if an odds bet has already been placed for this point
-            odds_bets = [bet for player, bet in table.bets if isinstance(bet, OddsBet) and bet.point == table.point and player.name == pass_line_strategy.__name__]
+            odds_bets = [bet for _, bet in table.bets if isinstance(bet, OddsBet) and bet.point == table.point]
             if not odds_bets:
                 return [OddsBet(20, table.point)]
     return []
 
 def place_bet_strategy(table: Table) -> list:
     """
-    A strategy that places bets on 4, 5, 6, 8, 9, and 10.
+    A strategy that places bets on 4, 5, 6, 8, 9, and 10, and a Don't Pass bet.
     """
     bets = []
-    if table.point is not None:
-        betList = []
-        # Check if place bets have already been made
-        place_bets_exist = any(isinstance(bet, PlaceBet) for player, bet in table.bets if player.name == place_bet_strategy.__name__)
-        if not place_bets_exist:
-            for number in [4, 5, 6, 8, 9, 10]:
-                bets.append(PlaceBet(10, number))
+    if table.point is None:
+        # Place a Don't Pass bet on the come-out roll
+        bets.append(DontPassBet(10))
+    else:
+        # Back the Don't Pass bet with a Lay Odds bet
+        dont_pass_bets = [bet for _, bet in table.bets if isinstance(bet, DontPassBet)]
+        if dont_pass_bets:
+            lay_odds_bets = [bet for _, bet in table.bets if isinstance(bet, LayOddsBet) and bet.point == table.point]
+            if not lay_odds_bets:
+                bets.append(LayOddsBet(20, table.point))
+
+        # Place bets on 4, 5, 6, 8, 9, and 10
+        place_bet_amounts = {4: 10, 5: 10, 6: 12, 8: 12, 9: 10, 10: 10}
+        for number, amount in place_bet_amounts.items():
+            # Check if a place bet for this number already exists
+            place_bet_exists = any(isinstance(bet, PlaceBet) and bet.number == number for _, bet in table.bets)
+            if not place_bet_exists:
+                bets.append(PlaceBet(amount, number))
     return bets
 
 if __name__ == "__main__":
@@ -43,14 +54,16 @@ if __name__ == "__main__":
 
     player_template = Player(bankroll=STARTING_BANKROLL, strategy=place_bet_strategy)
     sim = Simulation(player_template, NUM_SESSIONS, ROUNDS_PER_SESSION)
-    final_bankrolls, roll_counts, average_bet = sim.run()
+    final_bankrolls, roll_counts, average_bet, bankruptcies, average_bankruptcy_session = sim.run()
 
     mean_bankroll = np.mean(final_bankrolls)
     std_dev = np.std(final_bankrolls)
     avg_net = mean_bankroll - STARTING_BANKROLL
     max_bankroll = np.max(final_bankrolls)
     min_bankroll = np.min(final_bankrolls)
-    profitable_sessions = np.sum(np.array(final_bankrolls) > STARTING_BANKROLL) / NUM_SESSIONS * 100
+    profitable_sessions_bankrolls = [b for b in final_bankrolls if b > STARTING_BANKROLL]
+    profitable_sessions = len(profitable_sessions_bankrolls) / NUM_SESSIONS * 100
+    average_profit = np.mean([b - STARTING_BANKROLL for b in profitable_sessions_bankrolls]) if profitable_sessions_bankrolls else 0
 
     print("---- Monte Carlo Simulation Results ----")
     print(f"Strategy: {place_bet_strategy.__name__}")
@@ -62,10 +75,14 @@ if __name__ == "__main__":
     print(f"Standard Deviation: ${std_dev:,.2f}")
     print(f"Average Net Gain/Loss: ${avg_net:,.2f}")
     print(f"Casino Points Rating: ${average_bet:,.2f}")
+    print(f"Combined Rating: ${avg_net + average_bet:,.2f}")
     print("\n---- Outcomes ----")
     print(f"Highest Bankroll: ${max_bankroll:,.2f}")
     print(f"Lowest Bankroll: ${min_bankroll:,.2f}")
     print(f"Profitable Sessions: {profitable_sessions:.2f}%")
+    print(f"Bankruptcies: {bankruptcies:,} ({(bankruptcies / NUM_SESSIONS) * 100:.2f}%)")
+    print(f"Average Profitable Session Gain: ${average_profit:,.2f}")
+    print(f"Average Sessions Before Bankruptcy: {average_bankruptcy_session:,.2f}")
 
     print("\n---- Dice Roll Distribution ----")
     total_rolls = sum(roll_counts.values())
