@@ -22,6 +22,24 @@ def pass_line_strategy(table: Table) -> list:
                 return [OddsBet(20, table.point)]
     return []
 
+def place_bet_no_edges_strategy(table: Table) -> list:
+    """
+    A strategy that places bets on 6, 8, and a Don't Pass bet.
+    """
+    bets = []
+    if table.point is None:
+        # Place a Don't Pass bet on the come-out roll
+        bets.append(DontPassBet(30))
+    else:
+        # Place bets on 4, 5, 6, 8, 9, and 10
+        place_bet_amounts = {6: 12, 8: 12}
+        for number, amount in place_bet_amounts.items():
+            # Check if a place bet for this number already exists
+            place_bet_exists = any(isinstance(bet, PlaceBet) and bet.number == number for _, bet in table.bets)
+            if not place_bet_exists:
+                bets.append(PlaceBet(amount, number))
+    return bets
+
 def place_bet_strategy(table: Table) -> list:
     """
     A strategy that places bets on 4, 5, 6, 8, 9, and 10, and a Don't Pass bet.
@@ -29,7 +47,7 @@ def place_bet_strategy(table: Table) -> list:
     bets = []
     if table.point is None:
         # Place a Don't Pass bet on the come-out roll
-        bets.append(DontPassBet(10))
+        bets.append(DontPassBet(50))
     else:
         # Back the Don't Pass bet with a Lay Odds bet
         dont_pass_bets = [bet for _, bet in table.bets if isinstance(bet, DontPassBet)]
@@ -52,7 +70,7 @@ if __name__ == "__main__":
     ROUNDS_PER_SESSION = 100
     STARTING_BANKROLL = 1000
 
-    player_template = Player(bankroll=STARTING_BANKROLL, strategy=place_bet_strategy)
+    player_template = Player(bankroll=STARTING_BANKROLL, strategy=place_bet_no_edges_strategy)
     sim = Simulation(player_template, NUM_SESSIONS, ROUNDS_PER_SESSION)
     final_bankrolls, roll_counts, average_bet, bankruptcies, average_bankruptcy_session = sim.run()
 
@@ -66,7 +84,7 @@ if __name__ == "__main__":
     average_profit = np.mean([b - STARTING_BANKROLL for b in profitable_sessions_bankrolls]) if profitable_sessions_bankrolls else 0
 
     print("---- Monte Carlo Simulation Results ----")
-    print(f"Strategy: {place_bet_strategy.__name__}")
+    print(f"Strategy: {player_template.strategy.__name__}")
     print(f"Sessions: {NUM_SESSIONS:,}")
     print(f"Rounds per Session: {ROUNDS_PER_SESSION}")
     print(f"Starting Bankroll: ${STARTING_BANKROLL:,.2f}")
@@ -74,8 +92,8 @@ if __name__ == "__main__":
     print(f"Average Final Bankroll: ${mean_bankroll:,.2f}")
     print(f"Standard Deviation: ${std_dev:,.2f}")
     print(f"Average Net Gain/Loss: ${avg_net:,.2f}")
-    print(f"Casino Points Rating: ${average_bet:,.2f}")
-    print(f"Combined Rating: ${avg_net + average_bet:,.2f}")
+    print(f"Average Bet (casino points): ${average_bet:,.2f}")
+    print(f"Casino Points per hour (80 rolls): ${average_bet*80:,.2f}")
     print("\n---- Outcomes ----")
     print(f"Highest Bankroll: ${max_bankroll:,.2f}")
     print(f"Lowest Bankroll: ${min_bankroll:,.2f}")
