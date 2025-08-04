@@ -1,110 +1,75 @@
-# Craps Monte Carlo Simulator Architecture (Revised)
+# Craps Monte Carlo Simulator Architecture
 
-This document outlines a revised, more detailed architecture for a Craps Monte Carlo simulator in Python. This design accommodates complex betting strategies, multiple players, and detailed statistical analysis, addressing the need to simulate all possible bets and their payouts.
+This document outlines the architecture for the Craps Monte Carlo simulator in Python. This design accommodates complex betting strategies and detailed statistical analysis.
 
 ## Project Structure
 
-The project will be organized into the following files:
+The project is organized into the following files:
 
 ```
 CrapsSim/
-├── dice.py
+├── .gitignore
+├── architecture.md
 ├── bet.py
-├── player.py
-├── table.py
+├── dice.py
 ├── game.py
+├── main.py
+├── player.py
 ├── simulation.py
-└── main.py
+└── table.py
 ```
 
 ## Component Diagram
 
-The following diagram illustrates the relationships between the components. The `CrapsGame` orchestrates the game by using the `Table`, which in turn manages `Players` and their `Bets`.
+The following diagram illustrates the relationships between the components.
 
 ```mermaid
 graph TD
-    subgraph Simulation
-        main[main.py] --> sim[simulation.py]
+    subgraph "Application"
+        main[main.py]
     end
 
-    subgraph Game Logic
-        sim --> game[game.py]
-        game --> table[table.py]
-        table --> player[player.py]
-        table --> dice[dice.py]
-        player --> bet[bet.py]
+    subgraph "Simulation"
+        simulation[simulation.py]
     end
 
-    subgraph Core Components
-        bet
-        dice
+    subgraph "Game"
+        game[game.py]
+        table[table.py]
+        player[player.py]
+        dice[dice.py]
+        bet[bet.py]
     end
+
+    main --> simulation
+    simulation --> game
+    simulation --> player
+    game --> table
+    game --> dice
+    table --> player
+    table --> bet
+    player --> bet
 ```
 
 ## Component Descriptions
 
-### `dice.py`
-
-Remains a simple, focused module for simulating dice rolls.
-
-*   **`Dice` class**:
-    *   `roll()`: Simulates rolling two six-sided dice and returns their sum.
-
-### `bet.py`
-
-This new module defines the structure for all possible bets in Craps. It will use a base class and concrete implementations for each bet type.
-
-*   **`Bet` (Abstract Base Class)**:
-    *   `__init__(self, amount)`: Initializes the bet with a wager amount.
-    *   `check(self, roll, point)`: Checks the outcome of the bet based on the dice roll and the current point. Returns 'win', 'loss', or 'push'.
-    *   `payout`: A property that returns the payout ratio for the bet (e.g., 1 for 1:1, 1.5 for 3:2).
-
-*   **Concrete Bet Classes** (e.g., `PassLineBet`, `DontPassBet`, `ComeBet`, `FieldBet`, `Place6Bet`, etc.):
-    *   Each class will inherit from `Bet` and implement the `check` logic and `payout` specific to that bet.
-
-### `player.py`
-
-This module defines a `Player` who has a bankroll and a betting strategy.
-
-*   **`Player` class**:
-    *   `__init__(self, bankroll, strategy)`: Initializes the player with a starting `bankroll` and a `strategy` function/object.
-    *   `strategy(table_state)`: A function passed during initialization that decides which bets to make based on the current state of the table (e.g., point is on/off, current roll, etc.).
-    *   `make_bets(self, table)`: Executes the player's strategy to place bets on the table.
-    *   `update_bankroll(self, amount)`: Adjusts the player's bankroll after wins or losses.
-
-### `table.py`
-
-The `Table` is the central hub of the game, managing state, players, and bets.
-
-*   **`Table` class**:
-    *   `__init__(self, players)`: Initializes with a list of `Player` objects.
-    *   `point`: The current point number (None if the come-out roll is next).
-    *   `add_bet(self, player, bet)`: Allows a player to place a bet on the table.
-    *   `resolve_bets(self, roll)`: After a dice roll, iterates through all active bets, checks their status, pays out winnings, and removes losing bets.
-
-### `game.py`
-
-The `CrapsGame` class now orchestrates a full round of craps (one shooter's turn).
-
-*   **`CrapsGame` class**:
-    *   `__init__(self, table)`: Initializes with a `Table` object.
-    *   `play_round()`: Simulates a shooter's turn. It manages the come-out and point phases, gets bets from players via the `Table`, simulates dice rolls, and uses the `Table` to resolve bets until the shooter "sevens out."
+### `main.py`
+The entry point for the application. It defines player strategies, configures simulation parameters (number of sessions, rounds per session, starting bankroll), instantiates the `Simulation` object, runs the simulation, and prints detailed statistical results.
 
 ### `simulation.py`
+Contains the `Simulation` class, which orchestrates the Monte Carlo simulation. It runs a specified number of sessions, each with a fresh `Player`, `Table`, `Dice`, and `CrapsGame`. It aggregates results across all sessions, calculating final bankrolls, roll distributions, and bankruptcy rates.
 
-The `Simulation` class runs the simulation with the new, more complex components.
+### `game.py`
+Defines the `CrapsGame` class, which manages the logic for a single round of craps (a shooter's turn). It is a stateful object that handles the come-out and point phases. It coordinates with the `Table` to place bets, rolls the `Dice`, and determines when a round ends (either by a win, a loss, or a seven-out).
 
-*   **`Simulation` class**:
-    *   `__init__(self, players, num_rounds)`: Initializes with a list of configured `Player` objects and the number of rounds to simulate.
-    *   `run()`: Sets up the `Table` and `CrapsGame`, then runs `play_round` for the specified number of rounds.
-    *   `get_stats()`: Collects and returns detailed statistics, such as player bankroll evolution over time, win/loss rates for specific bets, and overall house edge observed.
+### `table.py`
+The `Table` class acts as the central hub for a single game round. It manages the game state, including the current `point`, the list of `Player` objects, and all active `Bet` instances. Its primary responsibilities are to add bets from players and to resolve all bets after a dice roll by checking their status and updating player bankrolls accordingly.
 
-### `main.py`
+### `player.py`
+The `Player` class represents a participant in the game. Each player is initialized with a `bankroll` and a `strategy` function. The strategy function is called at different points in the game to determine which bets the player should make. The player's bankroll is updated by the `Table` as bets are won or lost.
 
-The entry point for setting up and running a simulation.
+### `bet.py`
+This module provides the betting framework. It includes an abstract base class `Bet` that defines the interface for all bets (an amount, a `check` method, and a `payout` property). It also contains concrete implementations for various craps bets, such as `PassLineBet`, `DontPassBet`, `PlaceBet`, `OddsBet`, and `LayOddsBet`, each with its own rules for winning, losing, and payout calculation.
 
-*   **Responsibilities**:
-    *   Define player configurations (starting bankrolls and strategies).
-    *   Instantiate `Player` objects.
-    *   Instantiate the `Simulation` class with the players and number of rounds.
-    *   Run the simulation and print the detailed statistical results.
+### `dice.py`
+A simple utility class `Dice` that simulates rolling a pair of six-sided dice. It provides a `roll` method that returns the sum of the two dice and also keeps a running count of how many times each number (2 through 12) has been rolled.
